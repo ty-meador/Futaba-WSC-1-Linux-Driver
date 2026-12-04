@@ -52,7 +52,7 @@ def findEndpointDevice(endpoint: int) -> usb.core.Device | None:
 
 
 def findInterruptEndpoint(device: usb.core.Device) -> int | None:
-    """Take in a device and returns is interrupt enpoint address.
+    """Take in a device and returns its interrupt endpoint address.
 
     Args:
         device (usb.core.usb.core.Device): The device that we want to emulate
