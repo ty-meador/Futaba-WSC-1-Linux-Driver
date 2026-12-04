@@ -51,15 +51,7 @@ def mock_usbCoreFind(devices: list[UsbDeviceStub]):
     return mock.patch("usb.core.find", return_value=devices)
 
 
-class UsbStubTestCase(TestCase):
-    def setUp(self):
-        self.endpoint = UsbEndpointStub(FIXTURE["endpointAddress"])
-        self.device = getDeviceStub([self.endpoint])
 
-        self.otherEndpoint = UsbEndpointStub(FIXTURE["otherEndpointAddress"])
-        self.otherDevice = getDeviceStub([self.otherEndpoint])
-
-        self.enterContext(mock_usbCoreFind([self.device, self.otherDevice]))
 
 ##
 # Sanity checks
@@ -106,6 +98,34 @@ def setUpModule():
         if not isinstance(found, UsbDeviceStub):
             raise Exception(f"Suite is broken. usb.core.find()[0] should be an instance of UsbDeviceStub. Found {type(found)}.")
 
+##
+# Parent test class suite for test cases needing stubbed USB
+# devices and endpoints
+##
+class UsbStubTestCase(TestCase):
+    def setUp(self):
+        self.endpoint = UsbEndpointStub(FIXTURE["endpointAddress"])
+        self.device = getDeviceStub([self.endpoint])
+
+        self.otherEndpoint = UsbEndpointStub(FIXTURE["otherEndpointAddress"])
+        self.otherDevice = getDeviceStub([self.otherEndpoint])
+
+        self.outEndpoint = UsbEndpointStub(FIXTURE["outEndpointAddress"])
+        self.deviceWithOutEndpoint = getDeviceStub([self.outEndpoint])
+
+        self.bulkEndpoint = UsbEndpointStub(
+            FIXTURE["endpointAddress"],
+            FIXTURE["bulkEndpointAttribute"]
+        )
+        self.deviceWithBulkEndpoint = getDeviceStub([self.bulkEndpoint])
+
+        self.deviceWithNoEndpoint = getDeviceStub()
+        self.deviceWithBothDirections = getDeviceStub([self.outEndpoint, self.endpoint])
+        self.otherVendorDevice = getDeviceStub([self.endpoint], FIXTURE["otherVendorId"])
+        self.duplicateDevice = getDeviceStub([self.endpoint])
+
+        self.enterContext(mock_usbCoreFind([self.device, self.otherDevice]))
+
 
 class TestFindInterruptEndpoint(UsbStubTestCase):
 
@@ -117,40 +137,26 @@ class TestFindInterruptEndpoint(UsbStubTestCase):
         )
 
     def test_findInterruptEndpoint_returns_none_without_endpoints(self):
-        deviceWithNoEndpoint = getDeviceStub()
-
         self.assertIsNone(
-            Util.findInterruptEndpoint(deviceWithNoEndpoint),
+            Util.findInterruptEndpoint(self.deviceWithNoEndpoint),
             "findInterruptEndpoint did not return 'None' when the provided device lacked an endpoint"
         )
 
     def test_findInterruptEndpoint_ignores_out_endpoint(self):
-        outEndpoint = UsbEndpointStub(FIXTURE["outEndpointAddress"])
-        deviceWithOutEndpoint = getDeviceStub([outEndpoint])
-
         self.assertIsNone(
-            Util.findInterruptEndpoint(deviceWithOutEndpoint),
+            Util.findInterruptEndpoint(self.deviceWithOutEndpoint),
             "findInterruptEndpoint did not return 'None' when the provided device only had an OUT endpoint"
         )
 
     def test_findInterruptEndpoint_ignores_non_interrupt_endpoint(self):
-        bulkEndpoint = UsbEndpointStub(
-            FIXTURE["endpointAddress"],
-            FIXTURE["bulkEndpointAttribute"]
-        )
-        deviceWithBulkEndpoint = getDeviceStub([bulkEndpoint])
-
         self.assertIsNone(
-            Util.findInterruptEndpoint(deviceWithBulkEndpoint),
+            Util.findInterruptEndpoint(self.deviceWithBulkEndpoint),
             "findInterruptEndpoint did not return 'None' when the provided device only had a bulk endpoint"
         )
 
     def test_findInterruptEndpoint_skips_to_interrupt_in_endpoint(self):
-        outEndpoint = UsbEndpointStub(FIXTURE["outEndpointAddress"])
-        deviceWithBothDirections = getDeviceStub([outEndpoint, self.endpoint])
-
         self.assertEqual(
-            Util.findInterruptEndpoint(deviceWithBothDirections),
+            Util.findInterruptEndpoint(self.deviceWithBothDirections),
             self.endpoint.bEndpointAddress,
             "findInterruptEndpoint did not skip the OUT endpoint to return the interrupt IN endpoint address"
         )
@@ -172,18 +178,14 @@ class TestFindEndpointDevice(UsbStubTestCase):
         )
 
     def test_findEndpointDevice_returns_none_for_other_vendor(self):
-        otherVendorDevice = getDeviceStub([self.endpoint], FIXTURE["otherVendorId"])
-
-        with mock_usbCoreFind([otherVendorDevice]):
+        with mock_usbCoreFind([self.otherVendorDevice]):
             self.assertIsNone(
                 Util.findEndpointDevice(self.endpoint.bEndpointAddress),
                 "findEndpointDevice did not return 'None' when the only matching device was not a Futaba device"
             )
 
     def test_findEndpointDevice_returns_none_for_multiple_matches(self):
-        duplicateDevice = getDeviceStub([self.endpoint])
-
-        with mock_usbCoreFind([self.device, duplicateDevice]):
+        with mock_usbCoreFind([self.device, self.duplicateDevice]):
             self.assertIsNone(
                 Util.findEndpointDevice(self.endpoint.bEndpointAddress),
                 "findEndpointDevice did not return 'None' when more than one device had the provided endpoint"
