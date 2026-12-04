@@ -31,13 +31,13 @@ class UsbEndpointStub:
 @dataclass
 class UsbDeviceStub:
     idVendor: int = FIXTURE["vendorId"]
-    # Simulate the usb.core.Device tree config -> interface -> endpoint -> direction
     configurations: list = field(default_factory=list)
 
     def __iter__(self):
         return iter(self.configurations)
 
 
+# Normalize device stub generation keeps sanity checks 
 def getDeviceStub(
     endpoints: list[UsbEndpointStub] | None = None,
     vendorId: int = FIXTURE["vendorId"]
@@ -46,16 +46,18 @@ def getDeviceStub(
     # endpoint is a UsbEndpointStub which contains the final "bEndpointAddress" leaf
     return UsbDeviceStub(idVendor=vendorId, configurations=[[endpoints or []]])
 
-
 def mock_usbCoreFind(devices: list[UsbDeviceStub]):
     return mock.patch("usb.core.find", return_value=devices)
-
-
 
 
 ##
 # Sanity checks
 # If these don't pass then the harness is broken. Fix it before running the suite
+#
+# INTENT: To guard the suite from inadvertent changes, not to "check out own homework"
+#
+# RATIONALE: The entire suite is built upon the assumptions checked here. This
+# seperates a harness failure from a genuine suite failure.
 ##
 def setUpModule():
 
