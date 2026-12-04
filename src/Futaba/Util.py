@@ -35,7 +35,7 @@ def findEndpointDevice(endpoint: int) -> usb.core.Device | None:
 
     Returns:
         usb.core.usb.core.Device: The core device handle that has the provided endpoint.
-        False: Returned when:
+        None: Returned when:
             - The number of devices found is not exactly 1
 
     """
@@ -57,12 +57,9 @@ def findInterruptEndpoint(device: usb.core.Device) -> int | None:
     Args:
         device (usb.core.usb.core.Device): The device that we want to emulate
 
-    Raises:
-        ValueError: Raised if the provided device is not an of type usb.core.device
-        RuntimeError: Raised if the provided device does not have an endpoint
-
     Returns:
-        int: The endpoint object used to capture frames from the physical device
+        int: The address of the endpoint used to capture frames from the physical device
+        None: Returned when the device has no interrupt IN endpoint
 
     """
     for config in device:
