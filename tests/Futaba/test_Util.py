@@ -55,19 +55,43 @@ def mock_usbCoreFind(devices: list[UsbDeviceStub]):
 
 ##
 # Sanity checks
-# If these don't pass then the actual suite is meaningless - fix the harness.
+# If these don't pass then the harness is broken. Fix it before running the suite
 ##
 def setUpModule():
 
+    # Check the fixtures
+    expectedFixture = {
+        # What the driver looks for: Futaba's vendor ID and an interrupt IN endpoint
+        "endpointAddress": 0x81,
+        "endpointAttribute": 0x3,
+        "vendorId": 0x1008,
+        # A second interrupt IN endpoint, so two stub devices can be told apart
+        "otherEndpointAddress": 0x82,
+        # An interrupt IN endpoint address that no stub device has
+        "unusedEndpointAddress": 0x83,
+        # Same endpoint number as "endpointAddress" with the direction bit cleared
+        "outEndpointAddress": 0x01,
+        "bulkEndpointAttribute": 0x2,
+        "otherVendorId": 0x1000
+    }
+
+    for key, expectedValue in expectedFixture.items():
+        if key not in FIXTURE:
+            raise Exception(f"Suite is broken. FIXTURE is missing the expected key {key}")
+
+        expectedType = type(expectedValue)
+        foundValue = FIXTURE[key]
+        foundType = type(foundValue)
+
+        if expectedType != foundType :
+            raise Exception(f"Suite is broken. FIXTURE[{key}] expected to be of type {expectedType}, found {foundType}")
+        if expectedValue != foundValue:
+            raise Exception(f"Suite is broken. FIXTURE[{key}] expected to be exactly {expectedValue}, found {foundValue}")
+
+    # Check the stubs
     endpoint = UsbEndpointStub(FIXTURE["endpointAddress"])
     device = getDeviceStub([endpoint])
 
-    if FIXTURE["endpointAddress"] != 0x81:
-        raise Exception(f"Suite is broken. FIXTURE['endpointAddress'] should be 0x81. Found {FIXTURE['endpointAddress']}.")
-    if FIXTURE["endpointAttribute"] != 0x3:
-        raise Exception(f"Suite is broken. FIXTURE['endpointAttribute'] should be 0x3. Found {FIXTURE['endpointAttribute']}.")
-    if FIXTURE["vendorId"] != 0x1008:
-        raise Exception(f"Suite is broken. FIXTURE['vendorId'] should be 0x1008. Found {FIXTURE['vendorId']}.")
     if not isinstance(device.idVendor, int):
         raise Exception(f"Suite is broken. UsbDeviceStub.idVendor should be an int. Found {type(device.idVendor)}.")
     if not isinstance(endpoint.bEndpointAddress, int):
@@ -89,6 +113,7 @@ def setUpModule():
     if walkedEndpoints != [endpoint]:
         raise Exception(f"Suite is broken. Walking UsbDeviceStub config -> interface -> endpoint should reach its one endpoint. Found {walkedEndpoints}.")
 
+    # Check patches
     with mock_usbCoreFind([device]):
         found = usb.core.find()
         if not isinstance(found, list):
